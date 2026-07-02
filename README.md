@@ -33,7 +33,12 @@ Build accurate sales forecasting models that capture seasonality, calendar event
 
 ## Report
 
-📄 [Econ 491 Final Report (PDF)](./Econ-491-Final-Report.pdf)
+📄 [Econ 491 Final Report (PDF)](./Econ-491-Final-Report.pdf)  
+📄 [Final Model (PDF)](./Final-Model.pdf)
+
+## Code
+
+- [`final-model1.Rmd`](./final-model1.Rmd) — Improved linear regression model with lag features, selected holiday dummies, and actual vs. predicted sales plots for Foods, Hobbies, and Household (requires `clean_data.csv` from the M5 preprocessing step)
 
 ## Skills
 

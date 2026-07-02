@@ -1,0 +1,179 @@
+---
+title: "Model 2"
+author: "Huiyi Sun (huiyis2)"
+date: "2025-03-10"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+# Load necessary libraries
+library(dplyr)
+library(stats)
+library(ggplot2)
+
+# Load the dataset
+data <- read.csv("clean_data.csv")
+```
+
+```{r}
+# Convert date column to Date type
+data$date <- as.Date(data$date, format="%Y-%m-%d")
+
+```
+
+```{r}
+# Create lag features
+data <- data %>%
+  group_by(cat_id) %>%
+  arrange(date) %>%
+  mutate(
+    lag_1 = lag(units, 1),
+    lag_7 = lag(units, 7),
+    lag_14 = lag(units, 14)
+  ) %>%
+  ungroup()
+
+```
+
+```{r}
+# Select top and bottom 5 impactful holidays based on average units sold
+holiday_stats <- data %>%
+  filter(!is.na(event_name_1)) %>%
+  group_by(event_name_1) %>%
+  summarise(avg_units = mean(units, na.rm = TRUE)) %>%
+  arrange(avg_units)
+
+selected_holidays <- unique(c(
+  head(holiday_stats$event_name_1, 5),
+  tail(holiday_stats$event_name_1, 5)
+))
+
+# Create dummy variables only for selected holidays
+for (holiday in selected_holidays) {
+  dummy_name <- make.names(holiday)
+  data[[dummy_name]] <- ifelse(data$event_name_1 == holiday, 1, 0)
+}
+
+```
+
+```{r}
+# Replace NA values in numeric columns only
+num_cols <- sapply(data, is.numeric)
+data[num_cols] <- lapply(data[num_cols], function(x) ifelse(is.na(x), 0, x))
+
+```
+
+```{r}
+# Convert categorical variables to factors
+data$wday <- as.factor(data$wday)
+data$month <- as.factor(data$month)
+
+# Create dummy variables for days of the week and months
+data <- cbind(data, model.matrix(~ wday - 1, data))
+data <- cbind(data, model.matrix(~ month - 1, data))
+
+```
+
+```{r}
+# Drop rows with NA values introduced by lag features
+data <- data %>% filter(!is.na(lag_14))
+```
+
+```{r}
+# Split data into categories
+foods <- data %>% filter(cat_id == "FOODS")
+hobbies <- data %>% filter(cat_id == "HOBBIES")
+households <- data %>% filter(cat_id == "HOUSEHOLD")
+
+```
+
+```{r}
+# Function to split data into train and test sets
+split_data <- function(df) {
+  train <- head(df, nrow(df) - 28)  # Train: all except last 28 days
+  test <- tail(df, 28)  # Test: last 28 days
+  return(list(train = train, test = test))
+}
+
+```
+
+```{r}
+# Function to run model and plot for a category
+run_model <- function(category_data, category_name) {
+  splits <- split_data(category_data)
+  train <- splits$train
+  test <- splits$test
+
+  # Safe dummy names
+  holiday_vars <- make.names(selected_holidays)
+  dummy_vars <- grep("^wday|^month", names(train), value = TRUE)
+  predictors <- c("price_wmean", "lag_1", "lag_7", "lag_14", holiday_vars, dummy_vars)
+
+  model_formula <- reformulate(termlabels = predictors, response = "units")
+  model <- lm(model_formula, data = train)
+
+  test$pred <- predict(model, newdata = test)
+
+  ggplot(test, aes(x = date)) +
+    geom_line(aes(y = units, color = "Actual"), size = 1.2) +
+    geom_line(aes(y = pred, color = "Predicted"), size = 1.2, linetype = "dashed") +
+    labs(title = paste("Actual vs Predicted Sales (", category_name, ")"),
+         y = "Units Sold", x = "Date") +
+    scale_color_manual(values = c("Actual" = "black", "Predicted" = "blue")) +
+    theme_minimal()
+}
+```
+
+```{r}
+# Run model and plot for all categories
+run_model(foods, "FOODS")
+run_model(hobbies, "HOBBIES")
+run_model(households, "HOUSEHOLD")
+
+```
+
+```
+
+```{r}
+# Plot actual vs. predicted sales
+library(ggplot2)
+ggplot(test, aes(x = date)) +
+  geom_line(aes(y = units, color = "Actual"), size = 1.2) +
+  geom_line(aes(y = pred, color = "Predicted"), size = 1.2, linetype = "dashed") +
+  labs(title = "Actual vs Predicted Sales (FOODS)", y = "Units Sold", x = "Date") +
+  scale_color_manual(values = c("Actual" = "black", "Predicted" = "blue")) +
+  theme_minimal()
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
